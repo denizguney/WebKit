@@ -60,7 +60,15 @@ WTF_MAKE_STRUCT_TZONE_ALLOCATED_IMPL(AuthenticationManager::Challenge);
 static bool NODELETE canCoalesceChallenge(const WebCore::AuthenticationChallenge& challenge)
 {
     // Do not coalesce server trust evaluation requests because ProtectionSpace comparison does not evaluate server trust (e.g. certificate).
-    return challenge.protectionSpace().authenticationScheme() != ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested;
+    if (challenge.protectionSpace().authenticationScheme() == ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested)
+        return false;
+
+    // Hardening: Do not coalesce NTLM or Negotiate challenges to prevent state/credential leakage across context boundaries.
+    auto scheme = challenge.protectionSpace().authenticationScheme();
+    if (scheme == ProtectionSpace::AuthenticationScheme::NTLM || scheme == ProtectionSpace::AuthenticationScheme::Negotiate)
+        return false;
+
+    return true;
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AuthenticationManager);
